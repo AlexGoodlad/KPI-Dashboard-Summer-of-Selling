@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Summer of Selling — KPI Dashboard</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #ffffff;
+      --bg-secondary: #f5f4f0;
+      --bg-tertiary: #eeede9;
+      --text: #1a1a18;
+      --text-secondary: #6b6a65;
+      --text-tertiary: #9b9a96;
+      --border: rgba(0,0,0,0.12);
+      --border-secondary: rgba(0,0,0,0.22);
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1e1e1c;
+        --bg-secondary: #2a2a28;
+        --bg-tertiary: #333331;
+        --text: #f0efe9;
+        --text-secondary: #a09f9a;
+        --text-tertiary: #6b6a65;
+        --border: rgba(255,255,255,0.12);
+        --border-secondary: rgba(255,255,255,0.22);
+      }
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg-tertiary);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 2rem 1rem;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .dash-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 1.75rem;
+    }
+
+    .dash-title { font-size: 22px; font-weight: 500; color: var(--text); }
+    .dash-sub { font-size: 13px; color: var(--text-secondary); }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 2rem;
+    }
+
+    .kpi-card {
+      background: var(--bg);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1rem 1.25rem;
+    }
+
+    .kpi-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 4px; }
+    .kpi-value { font-size: 28px; font-weight: 500; color: var(--text); }
+    .kpi-target { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+    .progress-bar-bg {
+      background: var(--bg-secondary);
+      border-radius: 99px;
+      height: 6px;
+      margin-top: 10px;
+      overflow: hidden;
+    }
+
+    .progress-bar-fill { height: 6px; border-radius: 99px; transition: width 0.4s; }
+    .kpi-pct { font-size: 12px; font-weight: 500; margin-top: 5px; }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 10px;
+      margin-top: 2rem;
+    }
+
+    .chart-wrap {
+      background: var(--bg);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      position: relative;
+      width: 100%;
+      height: 260px;
+    }
+
+    .detail-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .detail-table th {
+      text-align: left;
+      color: var(--text-secondary);
+      font-weight: 400;
+      padding: 6px 10px 6px 0;
+      border-bottom: 0.5px solid var(--border);
+    }
+    .detail-table td {
+      padding: 9px 10px 9px 0;
+      border-bottom: 0.5px solid var(--border);
+      color: var(--text);
+      vertical-align: middle;
+    }
+    .detail-table tr:last-child td { border-bottom: none; }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 8px;
+      border-radius: 99px;
+    }
+    .badge-green { background: #EAF3DE; color: #3B6D11; }
+    .badge-amber { background: #FAEEDA; color: #854F0B; }
+    .badge-gray  { background: #F1EFE8; color: #5F5E5A; }
+
+    @media (prefers-color-scheme: dark) {
+      .badge-green { background: #27500A; color: #C0DD97; }
+      .badge-amber { background: #633806; color: #FAC775; }
+      .badge-gray  { background: #444441; color: #D3D1C7; }
+    }
+
+    .del-btn {
+      background: none;
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-md);
+      color: var(--text-secondary);
+      font-size: 12px;
+      padding: 3px 9px;
+      cursor: pointer;
+      font-family: var(--font);
+      white-space: nowrap;
+      transition: all 0.15s;
+    }
+    .del-btn:hover { border-color: #E24B4A; color: #A32D2D; background: #FCEBEB; }
+    @media (prefers-color-scheme: dark) {
+      .del-btn:hover { border-color: #F09595; color: #F7C1C1; background: #501313; }
+    }
+
+    .log-wrap {
+      background: var(--bg);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1rem 1.25rem;
+      overflow-x: auto;
+    }
+
+    .log-empty { font-size: 13px; color: var(--text-tertiary); padding: 8px 0; }
+
+    .add-panel {
+      background: var(--bg-secondary);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      margin-top: 2rem;
+    }
+    .add-panel-title { font-size: 14px; font-weight: 500; color: var(--text); margin-bottom: 14px; }
+
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    @media (max-width: 500px) { .form-row { grid-template-columns: 1fr; } }
+
+    .form-group { display: flex; flex-direction: column; gap: 4px; }
+    .form-group label { font-size: 12px; color: var(--text-secondary); }
+
+    input, select, textarea {
+      font-family: var(--font);
+      font-size: 13px;
+      background: var(--bg);
+      color: var(--text);
+      border: 0.5px solid var(--border-secondary);
+      border-radius: var(--radius-md);
+      padding: 7px 10px;
+      outline: none;
+      width: 100%;
+      transition: border-color 0.15s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: #378ADD; }
+    textarea { min-height: 60px; resize: vertical; }
+
+    .btn-primary {
+      background: var(--text);
+      color: var(--bg);
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 8px 18px;
+      font-size: 13px;
+      cursor: pointer;
+      font-family: var(--font);
+      transition: opacity 0.15s;
+    }
+    .btn-primary:hover { opacity: 0.82; }
+
+    #form-msg { font-size: 12px; color: var(--text-secondary); margin-left: 12px; }
+
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-tertiary);
+      margin-top: 3rem;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="dash-header">
+    <div>
+      <div class="dash-title">Summer of Selling — KPI Dashboard</div>
+      <div class="dash-sub">Track progress against end-of-year targets</div>
+    </div>
+    <div class="dash-sub" id="last-updated">No data logged yet</div>
+  </div>
+
+  <div class="kpi-grid" id="kpi-cards"></div>
+
+  <div class="section-title">KPI progress overview</div>
+  <div class="chart-wrap">
+    <canvas id="progressChart" role="img" aria-label="Horizontal bar chart showing percentage progress toward each KPI target"></canvas>
+  </div>
+
+  <div class="section-title">Activity log</div>
+  <div class="log-wrap">
+    <div id="log-area"><div class="log-empty">No entries yet. Add data below to start tracking.</div></div>
+  </div>
+
+  <div class="add-panel">
+    <div class="add-panel-title">Log new data</div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>KPI</label>
+        <select id="f-kpi">
+          <option value="0">Channel infiltration &amp; enablement</option>
+          <option value="1">Volume &amp; market penetration</option>
+          <option value="2">The "Deal rescue" pipeline</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Metric type</label>
+        <select id="f-metric"></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Value</label>
+        <input type="number" id="f-value" placeholder="e.g. 12" min="0" />
+      </div>
+      <div class="form-group">
+        <label>Date</label>
+        <input type="date" id="f-date" />
+      </div>
+    </div>
+    <div class="form-group" style="margin-bottom: 12px;">
+      <label>Notes (optional)</label>
+      <textarea id="f-notes" placeholder="Any context about this entry…"></textarea>
+    </div>
+    <button class="btn-primary" onclick="addEntry()">Log entry</button>
+    <span id="form-msg"></span>
+  </div>
+
+  <footer>Summer of Selling &mdash; Iceotope / KUL Box</footer>
+</div>
+
+<script>
+const KPIs = [
+  {
+    id: 0,
+    name: "Channel infiltration & enablement",
+    metrics: [
+      { key: "trained_aes", label: "Dell AEs trained", target: 100, unit: "AEs" },
+      { key: "independent_aes", label: "AEs independently attaching KUL Box", target: 25, unit: "AEs" }
+    ]
+  },
+  {
+    id: 1,
+    name: "Volume & market penetration",
+    metrics: [
+      { key: "deal_pipeline", label: "Deals in pipeline", target: 50, unit: "deals" }
+    ]
+  },
+  {
+    id: 2,
+    name: 'The "Deal rescue" pipeline',
+    metrics: [
+      { key: "rescued_deals", label: "Stalled deals unblocked with Iceotope", target: 10, unit: "deals" }
+    ]
+  }
+];
+
+const metricMap = {};
+KPIs.forEach(k => k.metrics.forEach(m => {
+  metricMap[m.key] = { label: m.label, kpiName: k.name, target: m.target, unit: m.unit };
+}));
+
+const STORAGE_KEY = 'sos_kpi_entries';
+let entries = [];
+try { entries = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch(e) {}
+
+let chart = null;
+
+function save() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(entries)); } catch(e) {}
+}
+
+function getTotals() {
+  const t = {};
+  KPIs.forEach(k => k.metrics.forEach(m => { t[m.key] = 0; }));
+  entries.forEach(e => { t[e.metricKey] = (t[e.metricKey] || 0) + parseFloat(e.value); });
+  return t;
+}
+
+function getPct(val, target) { return Math.min(100, Math.round((val / target) * 100)); }
+function getBarColor(pct) { return pct >= 80 ? "#639922" : pct >= 40 ? "#BA7517" : "#D85A30"; }
+
+function renderCards() {
+  const totals = getTotals();
+  const container = document.getElementById('kpi-cards');
+  container.innerHTML = '';
+  KPIs.forEach(kpi => {
+    kpi.metrics.forEach(m => {
+      const val = totals[m.key] || 0;
+      const pct = getPct(val, m.target);
+      const color = getBarColor(pct);
+      const card = document.createElement('div');
+      card.className = 'kpi-card';
+      card.innerHTML = `
+        <div class="kpi-label">${m.label}</div>
+        <div class="kpi-value">${val}</div>
+        <div class="kpi-target">Target: ${m.target} ${m.unit}</div>
+        <div class="progress-bar-bg"><div class="progress-bar-fill" style="width:${pct}%;background:${color};"></div></div>
+        <div class="kpi-pct" style="color:${color};">${pct}% of target</div>
+      `;
+      container.appendChild(card);
+    });
+  });
+}
+
+function renderChart() {
+  const totals = getTotals();
+  const labels = [], data = [], colors = [];
+  KPIs.forEach(kpi => {
+    kpi.metrics.forEach(m => {
+      const pct = getPct(totals[m.key] || 0, m.target);
+      labels.push(m.label); data.push(pct); colors.push(getBarColor(pct));
+    });
+  });
+  const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const tickColor = isDark ? '#a09f9a' : '#888780';
+  const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(136,135,128,0.15)';
+  const ctx = document.getElementById('progressChart').getContext('2d');
+  if (chart) {
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = data;
+    chart.data.datasets[0].backgroundColor = colors;
+    chart.update(); return;
+  }
+  chart = new Chart(ctx, {
+    type: 'bar',
+    data: { labels, datasets: [{ label: '% of target', data, backgroundColor: colors, borderRadius: 4, borderSkipped: false }] },
+    options: {
+      indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` ${c.raw}% of target` } } },
+      scales: {
+        x: { min: 0, max: 100, ticks: { callback: v => v + '%', color: tickColor, font: { size: 11 } }, grid: { color: gridColor } },
+        y: { ticks: { color: tickColor, font: { size: 12 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+function removeEntry(id) {
+  entries = entries.filter(e => e.id !== id);
+  save();
+  updateTimestamp();
+  renderAll();
+}
+
+function renderLog() {
+  const area = document.getElementById('log-area');
+  if (entries.length === 0) {
+    area.innerHTML = '<div class="log-empty">No entries yet. Add data below to start tracking.</div>';
+    return;
+  }
+  const sorted = [...entries].sort((a, b) => new Date(b.date) - new Date(a.date));
+  let html = '<table class="detail-table"><thead><tr><th>Date</th><th>KPI</th><th>Metric</th><th>Value</th><th>Notes</th><th></th></tr></thead><tbody>';
+  sorted.forEach(e => {
+    const info = metricMap[e.metricKey];
+    const totals = getTotals();
+    const pct = getPct(totals[e.metricKey], info.target);
+    const bc = pct >= 80 ? 'badge-green' : pct >= 40 ? 'badge-amber' : 'badge-gray';
+    html += `<tr>
+      <td style="white-space:nowrap;">${e.date}</td>
+      <td style="color:var(--text-secondary);">${info.kpiName}</td>
+      <td>${info.label}</td>
+      <td><span class="badge ${bc}">+${e.value}</span></td>
+      <td style="color:var(--text-secondary);">${e.notes || '—'}</td>
+      <td><button class="del-btn" onclick="removeEntry('${e.id}')">Remove</button></td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  area.innerHTML = html;
+}
+
+function renderAll() { renderCards(); renderChart(); renderLog(); }
+
+function updateTimestamp() {
+  const el = document.getElementById('last-updated');
+  el.textContent = entries.length > 0
+    ? 'Last updated: ' + new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+    : 'No data logged yet';
+}
+
+function addEntry() {
+  const kpiId = parseInt(document.getElementById('f-kpi').value);
+  const metricKey = document.getElementById('f-metric').value;
+  const value = parseFloat(document.getElementById('f-value').value);
+  const date = document.getElementById('f-date').value;
+  const notes = document.getElementById('f-notes').value.trim();
+  const msg = document.getElementById('form-msg');
+  if (!value || value <= 0) { msg.textContent = 'Please enter a positive value.'; return; }
+  if (!date) { msg.textContent = 'Please select a date.'; return; }
+  entries.push({ id: Date.now() + '-' + Math.random(), kpiId, metricKey, value, date, notes });
+  save();
+  document.getElementById('f-value').value = '';
+  document.getElementById('f-notes').value = '';
+  msg.textContent = 'Logged!';
+  setTimeout(() => { msg.textContent = ''; }, 2000);
+  updateTimestamp();
+  renderAll();
+}
+
+function updateMetricOptions() {
+  const kpiId = parseInt(document.getElementById('f-kpi').value);
+  const sel = document.getElementById('f-metric');
+  sel.innerHTML = '';
+  KPIs[kpiId].metrics.forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m.key; opt.textContent = m.label;
+    sel.appendChild(opt);
+  });
+}
+
+document.getElementById('f-kpi').addEventListener('change', updateMetricOptions);
+document.getElementById('f-date').value = new Date().toISOString().split('T')[0];
+updateMetricOptions();
+updateTimestamp();
+renderAll();
+</script>
+</body>
+</html>
